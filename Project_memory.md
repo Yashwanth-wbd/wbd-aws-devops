@@ -967,6 +967,22 @@ Account `aws-aicoe-mmmplatform-dev` (us-east-1), VPC `vpc-00bec150f210445c5`, re
 * **Final check 30 Nov:** every v8 slide 1 (image only in the pptx) and slide 2 box in scope maps to an item; scans
   show 0 hits for databricks / iceberg / bedrock / agentcore / release 2 / confirm / staging. Ready to send – user
   fills `<wbd-domain>` and `<contacts>`.
+* **Project GitHub repos (org `wcet-enterprise-tech`, team `aicoe-mmm-developers`, Write) → AWS (checked 30 Nov):**
+  `aicoe-mmm-platform-frontend` → existing frontend pipeline (branch dev) → ECR `dev/mmmplatform-frontend` → frontend
+  ECS; `aicoe-mmm-platform-backend` → existing backend pipeline (branch dev) → ECR `dev/mmmplatform-backend` → backend
+  ECS, plus the two Lambdas and the DB migrations via the new lambdas CodeBuild stage (change 6);
+  `aicoe-mmm-platform-modelling` → new modelling pipeline (item 15) → ECR `dev/mmmplatform-sagemaker-training` and
+  `dev/mmmplatform-optimizer` (training code + optimizer / simulation / summarizer); `aicoe-mmm-dataintegration-dbx`
+  → out of scope (Databricks). CodeStar connection `github_connection` is AVAILABLE and is reused. This repo
+  (`Yashwanth-wbd/wbd-aws-devops`) is our docs / notes repo only – infra provisions with its own IaC.
+* **Open points with the teams:** (1) agree that the Lambda + migration code lives in the backend repo and the
+  optimizer code in the modelling repo (only pipeline wiring changes if not); (2) the WBD GitHub org admin checks
+  that the GitHub app behind `github_connection` has access to `aicoe-mmm-platform-modelling`, otherwise the
+  modelling pipeline fails at Source.
+* **Explaining to infra:** a plain-language walkthrough of the slide 1 / slide 2 flows, each section 13 item and each
+  change (with likely infra questions: why RDS, why RDS Proxy, optimizer as a task, two clusters, no new endpoints /
+  NAT, CloudTrail via org trails, order of work: changes Priority 1 → section 13 → Priority 2 → Priority 3) was given
+  in chat on 30 Nov – no document added.
 * **Build scripts:** `docs/requirements/tools/build_create_only.py` and `build_changes.py` (python-docx; the create
   script reads the questionnaire from Downloads). Edit them with the StrReplace tool – PowerShell `.Replace` on text
   with "–" / "→" silently did nothing and earlier fixes were lost on rebuild.
