@@ -927,5 +927,46 @@ Account `aws-aicoe-mmmplatform-dev` (us-east-1), VPC `vpc-00bec150f210445c5`, re
   ACM / SSM / SNS, ECR empty, domain KMS / idle shutdown / DefaultSpaceSettings still null, models bucket still
   denied). Added: data lineage → Databricks Unity Catalog (on hold); MFA via the WBD Okta sign-on policy. The
   document is **final and ready to share** (user fills `<wbd-domain>` and SNS contacts; infra starts with 13.0).
-* **Rebuilding the document:** the build script lives only in the temp folder; if it is lost, edit the .docx
-  directly. If Word has the file open, save as `updated_service list (new).docx` and swap after the user closes it.
+* **Rebuilding the document:** see 14.8 for the build scripts (now in `docs/requirements/tools/`). If Word has the file open, save as `updated_service list (new).docx` and swap after the user closes it.
+
+### 14.8 Split into two documents for infra (30 Nov 2026) – supersedes 14.7
+
+* **Scope rules (user):** Dev only; completely exclude Databricks, Iceberg, Release 2 (Bedrock, guardrails, GenAI,
+  LangGraph, AgentCore), staging and prod. No wording asking WBD / infra to confirm or decide – every decision and
+  approval comes from the MMM project team (owners); infra only creates / applies. Both documents carry an
+  **Approval** line saying so.
+* **`docs/requirements/updated_service list.docx` – new resources only** (questionnaire sections 1–12 answered,
+  section 13 = 16 items, none exist in AWS today):
+  13.1 foundation – 1 IAM roles (dispatcher, publisher, Step Functions, optimizer, migrate, RDS Proxy, modelling
+  CodeBuild, lambdas CodeBuild, bastion), 2 DB subnet group, 3 security groups (rds, rds-proxy, two Lambdas,
+  optimizer, bastion), 4 Okta client secret `/mmmplatform-use1-vpc1/dev/okta-client`, 5 SSM parameters
+  (`/mmm/dev/images/sagemaker-training`, `/mmm/dev/okta/issuer`, `/mmm/dev/optimization/max_concurrent_runs` = 10,
+  `/mmm/dev/ecs/optimizer_task_definition`); 13.2 modelling – 6 results publisher Lambda; 13.3 application –
+  7 optimizer + migrate task definitions (existing backend exec role), 8 ACM + HTTPS 443 + DNS for
+  `mmm-dev` / `mmm-api-dev.<wbd-domain>`, 9 Okta app, 10 RDS PostgreSQL 16 + RDS Proxy + SSM bastion (t4g.nano),
+  11 SQS + DLQ, 12 run dispatcher + Step Functions `…-dev-optimization`; 13.4 operations – 13 SNS
+  `…-dev-mmm-alerts` (topic policy for cloudwatch / events / budgets), 14 CloudWatch logs / alarms / dashboard +
+  EventBridge rule `…-dev-sagemaker-job-failed` (no native training-failed metric), 15 modelling pipeline + CodeBuild
+  `…-dev-codebuild-mmmplatform-lambdas`, 16 Budgets.
+* **`docs/requirements/existing_resources_changes.docx` – 15 changes to existing resources:**
+  Priority 1 – SageMaker roles (CreateTrainingJob exception, S3 on dev-models / dev-training-data, PassRole,
+  ssm:GetParameter `/mmm/dev/*`, invoke results publisher), domain idle shutdown 60 min + DefaultSpaceSettings,
+  CodeBuild privileged mode, backend task role (add S3 / states / rds-db, remove unused AI / DynamoDB / SES / sns:* /
+  cloudwatch:*), task exec roles (secrets + kms:Decrypt). Priority 2 – backend pipeline stage for the lambdas
+  CodeBuild, **backend-tier SG `sg-0fc50122ca729f500` outbound 5432 to rds-proxy** (egress today only 80 / 443),
+  ECS circuit breaker, ALB 80 → 443 redirect, KMS key policy (cloudwatch / events / budgets + new roles), db-creds
+  rotation 30 days, developer role permissions. Priority 3 – S3 (logs versioning, uploads lifecycle 90 / 30 days,
+  delete glue-assets), trim frontend task role, replace AmazonSageMakerFullAccess.
+* **Dropped because already in AWS:** Container Insights, ALB access logs, ECR lifecycle, CodeBuild ECR push
+  (`codebuild-dev` has ECR full access), pipeline role ecs / PassRole / StartBuild; domain KMS (only settable at
+  creation).
+* **Already present and relied on:** ECR repos backend / frontend / optimizer / sagemaker-training; buckets models,
+  results, uploads, training-data, artifacts, logs; model package groups `mmm-dev-theatrical` / `-usnetworks` /
+  `-streaming`; two NAT gateways + S3 gateway endpoint (Lambda / task egress); WBD org CloudTrail trails; two ECS
+  clusters (slide says one – kept two, optimizer runs in the backend cluster).
+* **Final check 30 Nov:** every v8 slide 1 (image only in the pptx) and slide 2 box in scope maps to an item; scans
+  show 0 hits for databricks / iceberg / bedrock / agentcore / release 2 / confirm / staging. Ready to send – user
+  fills `<wbd-domain>` and `<contacts>`.
+* **Build scripts:** `docs/requirements/tools/build_create_only.py` and `build_changes.py` (python-docx; the create
+  script reads the questionnaire from Downloads). Edit them with the StrReplace tool – PowerShell `.Replace` on text
+  with "–" / "→" silently did nothing and earlier fixes were lost on rebuild.
