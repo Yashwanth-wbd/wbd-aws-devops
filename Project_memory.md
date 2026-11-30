@@ -4,7 +4,8 @@
 closes; everything needed to continue (what is built, decisions, how we work, chat history, lessons
 learned, next steps) is in this file.
 
-Last updated: 27 Nov 2026 (late) – the **dev service list for infra** is `docs/requirements/updated_service list.docx`
+Last updated: 30 Nov 2026 – service list document re-checked and **final, ready to share** (14.7). Before that,
+27 Nov 2026 (late) – the **dev service list for infra** is `docs/requirements/updated_service list.docx`
 (questionnaire updated to v8 + section 13 with 24 services and a blockers list; see **14.7**). Before that, 27 Nov 2026 – **architecture is now v8** (`WBD_MMM_Architecture_8.pptx`, only slide 1 changed:
 SageMaker reads Databricks Gold Iceberg tables directly; no Parquet export, no refresh Step Functions /
 EventBridge). The updated slide 1 list for infra (Databricks excluded), the 26 Nov audit and the gaps are in
@@ -673,6 +674,7 @@ Note: team reviewers need an **organisation** repo; a personal repo can only use
 | 47 | 26 Nov 2026 | Python on PATH; AWS CLI via gimme-aws-creds; Unified Studio check; v8 slide 1 review; read-only audit; updated list for infra | Python 3.12 moved ahead of the Store alias in user PATH; Unified Studio **not enabled** (no DataZone domains); section 14 |
 | 48 | 27 Nov 2026 | Does v8 fit the project / gaps; confirm the list is slide 1 only; save to memory | Section 14.5 gaps; list confirmed ready to share (slide 1 only, Databricks excluded) |
 | 49 | 27 Nov 2026 | Slide 2 advice; explain slide 1 resources; build and validate the full Dev service list document | `docs/requirements/updated_service list.docx` (from `Questionnaire MMM AWS Infra.docx`); new read-only findings and blockers in 14.7 |
+| 50 | 30 Nov 2026 | Final check of the service list document against both v8 slides | Coverage confirmed (Databricks / Iceberg excluded); AWS unchanged since 27 Nov; added data lineage (on hold) and Okta MFA lines; **document confirmed ready to share** |
 
 ---
 
@@ -920,3 +922,10 @@ Account `aws-aicoe-mmmplatform-dev` (us-east-1), VPC `vpc-00bec150f210445c5`, re
   dev-training-data used now for interim sample datasets (Databricks handoff / Object Lock on hold); RDS Proxy
   recommended; developer DB access via SSM bastion or VPN range (infra chooses); confirm one vs two ECS clusters /
   ALBs, Okta at the ALB vs in the app, file upload via API vs presigned URL, certificate source.
+* **30 Nov 2026 – final check:** every box on v8 slides 1 and 2 mapped to an item in section 13; re-audit showed
+  no change in AWS since 27 Nov (training still denied, privileged mode off, no RDS / SQS / Lambda / Step Functions /
+  ACM / SSM / SNS, ECR empty, domain KMS / idle shutdown / DefaultSpaceSettings still null, models bucket still
+  denied). Added: data lineage → Databricks Unity Catalog (on hold); MFA via the WBD Okta sign-on policy. The
+  document is **final and ready to share** (user fills `<wbd-domain>` and SNS contacts; infra starts with 13.0).
+* **Rebuilding the document:** the build script lives only in the temp folder; if it is lost, edit the .docx
+  directly. If Word has the file open, save as `updated_service list (new).docx` and swap after the user closes it.
