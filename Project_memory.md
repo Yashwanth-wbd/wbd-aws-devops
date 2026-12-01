@@ -983,6 +983,30 @@ Account `aws-aicoe-mmmplatform-dev` (us-east-1), VPC `vpc-00bec150f210445c5`, re
   change (with likely infra questions: why RDS, why RDS Proxy, optimizer as a task, two clusters, no new endpoints /
   NAT, CloudTrail via org trails, order of work: changes Priority 1 → section 13 → Priority 2 → Priority 3) was given
   in chat on 30 Nov – no document added.
+* **Domain from WBD (30 Nov) – applied to `updated_service list.docx`:** end-user URL
+  `https://dev.mediaallocationplatform.wbd.com` (frontend ALB); API `api.dev.mediaallocationplatform.wbd.com` (backend
+  ALB – user chose a second hostname, an ALB target group can't be shared across ALBs). Okta: login redirect
+  `/login/callback`, logout redirect `/signed-out`, scopes openid / email / profile + one custom role scope (name not
+  given yet), no AppCentral logo for Dev. Doc changes: ACM cert (DNS validation) for both names, WBD DNS CNAMEs,
+  Okta secret = client ID + secret, new SSM params `/mmm/dev/app/base_url` and `/mmm/dev/api/base_url`.
+  **The user edited this .docx in Word** (repo URLs etc.) – edit it directly from now on; `build_create_only.py` is
+  out of date and must not be re-run.
+* **Re-audit 1 Dec (after infra's SageMaker updates) – `existing_resources_changes.docx` rebuilt:**
+  * Shared SageMaker role: done (S3 models / training-data, PassRole, ssm /mmm/dev/*, invoke publisher, training
+    allow – inline `…-sagemaker-shared-space-policy`).
+  * SageMaker **developer** role: nothing added – infra put the same statements on the **user** role
+    `aws-aicoe-mmmplatform-dev-developer` (inline `mmmplatform-developer-policy`) by mistake. Developer SageMaker role
+    already has KMS, ECR pull, ENI, CreateModelPackage, PutMetricData, logs.
+  * `CreateTrainingJob` still **explicitDeny from SCP** (AllowedByOrganizations = False) for both roles – needs the
+    WBD org / cloud team exception; the role-level allow has no effect.
+  * Domain `d-nsrrlr98oqfb` untouched (last modified 23 Nov): no idle shutdown, DefaultSpaceSettings null
+    (DefaultUserSettings already has the developer role + sg-0f316f6a2c56bc306).
+  * User developer role now also has S3 on all Dev buckets, states Start / Describe, RetryStageExecution,
+    codebuild StartBuild → item 12 reduced to StartPipelineExecution, ECS Exec / UpdateService, states:StopExecution,
+    SQS SendMessage / PurgeQueue, ssm:StartSession (bastion).
+  * Items 3–11 and 13–15 unchanged in AWS. No new section 13 resources created yet.
+  * Both documents confirmed final and shared with infra; send them together (Priority 2 changes depend on new
+    resources).
 * **Build scripts:** `docs/requirements/tools/build_create_only.py` and `build_changes.py` (python-docx; the create
   script reads the questionnaire from Downloads). Edit them with the StrReplace tool – PowerShell `.Replace` on text
   with "–" / "→" silently did nothing and earlier fixes were lost on rebuild.

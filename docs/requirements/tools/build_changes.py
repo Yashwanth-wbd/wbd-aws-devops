@@ -36,7 +36,7 @@ heading("MMM Platform – Changes to Existing AWS Resources (Dev)", 1)
 p = d.add_paragraph()
 p.add_run("Architecture v8 (WBD_MMM_Architecture_8.pptx) – Dev account aws-aicoe-mmmplatform-dev (844560740667), "
           "us-east-1. These resources already exist; the changes below align them with the architecture. Current state "
-          "from a read-only check on 30 Nov 2026. New resources are in the separate document \"updated_service list\".").italic = True
+          "from a read-only check on 1 Dec 2026, after the infra team's SageMaker updates. New resources are in the separate document \"updated_service list\".").italic = True
 p = d.add_paragraph()
 p.add_run("Approval: ").bold = True
 p.add_run("approved by the MMM project team (project owners). Infra team: please apply the changes as listed and let the "
@@ -45,19 +45,26 @@ p.add_run("approved by the MMM project team (project owners). Infra team: please
 heading("1. Priority 1 – needed now", 2)
 
 item(1, "SageMaker execution roles – mmmplatform-use1-vpc1-dev-sagemaker-developer-role, mmmplatform-use1-vpc1-dev-sagemaker-shared-role")
-sub("Current:", "sagemaker:CreateTrainingJob is explicitly denied (deny from the organization policy); S3 access only on "
-    "dev-mlflow-artifacts; iam:PassRole on themselves not allowed.")
-sub("Change:", "allow sagemaker:CreateTrainingJob for these two roles in this account (organization policy exception). "
-    "SageMaker endpoints stay denied – the architecture has none.")
-sub("Change:", "add S3 read / write on mmmplatform-use1-vpc1-dev-models (models and response curves) and "
-    "mmmplatform-use1-vpc1-dev-training-data (sample datasets for model development).")
-sub("Change:", "add iam:PassRole on these two roles to sagemaker.amazonaws.com, so Studio users can start training and "
-    "processing jobs.")
-sub("Change:", "add ssm:GetParameter on /mmm/dev/* (training image parameter) and lambda:InvokeFunction on "
-    "mmmplatform-use1-vpc1-dev-results-publisher (publish results after training).")
+sub("Done:", "shared role – S3 read / write on dev-models and dev-training-data, iam:PassRole to sagemaker.amazonaws.com, "
+    "ssm:GetParameter on /mmm/dev/*, lambda:InvokeFunction on the results publisher and the training job allow were "
+    "added (inline policy mmmplatform-use1-vpc1-dev-sagemaker-shared-space-policy). No further change on this role.")
+sub("Current:", "sagemaker:CreateTrainingJob is still explicitly denied by the organization policy (SCP) for both roles – "
+    "the allow in the role has no effect while the SCP deny is in place.")
+sub("Current:", "developer role mmmplatform-use1-vpc1-dev-sagemaker-developer-role – none of the above added (only MLflow "
+    "and dev-mlflow-artifacts). The same permissions were added to the user role aws-aicoe-mmmplatform-dev-developer; "
+    "Studio and the training jobs run with the SageMaker developer role, so they are needed on that role.")
+sub("Change:", "organization policy (SCP) exception for sagemaker:CreateTrainingJob, DescribeTrainingJob, StopTrainingJob "
+    "and AddTags on training-job/* for both SageMaker roles in account 844560740667. SageMaker endpoints stay denied – "
+    "the architecture has none.")
+sub("Change:", "mmmplatform-use1-vpc1-dev-sagemaker-developer-role – add the same statements as the shared role: S3 read / "
+    "write on mmmplatform-use1-vpc1-dev-models and mmmplatform-use1-vpc1-dev-training-data; iam:PassRole on both "
+    "SageMaker roles to sagemaker.amazonaws.com; ssm:GetParameter / GetParameters on /mmm/dev/*; lambda:InvokeFunction "
+    "on mmmplatform-use1-vpc1-dev-results-publisher; sagemaker:CreateTrainingJob, DescribeTrainingJob, StopTrainingJob, "
+    "AddTags on training-job/*. (KMS on the data key is already allowed.)")
 
 item(2, "SageMaker domain – d-nsrrlr98oqfb")
-sub("Current:", "idle shutdown not set; DefaultSpaceSettings empty.")
+sub("Current:", "not changed since 23 Nov – idle shutdown not set; DefaultSpaceSettings empty (DefaultUserSettings "
+    "already has the developer role and sg-0f316f6a2c56bc306).")
 sub("Change:", "idle shutdown for JupyterLab and Code Editor – enabled, 60 minutes.")
 sub("Change:", "DefaultSpaceSettings – execution role mmmplatform-use1-vpc1-dev-sagemaker-developer-role, security group "
     "sg-0f316f6a2c56bc306.")
@@ -109,11 +116,13 @@ sub("Current:", "rotation off.")
 sub("Change:", "once RDS exists, store its credentials in this secret and enable rotation every 30 days.")
 
 item(12, "Developer role – aws-aicoe-mmmplatform-dev-developer")
-sub("Current:", "ReadOnlyAccess – the application teams can't start pipelines, connect to containers or test runs.")
-sub("Change – add:", "codepipeline:StartPipelineExecution and RetryStageExecution on the Dev pipelines; ecs:ExecuteCommand "
-    "and ecs:UpdateService on the Dev ECS services; states:StartExecution and StopExecution on the optimization state "
-    "machine; sqs:SendMessage and PurgeQueue on the Dev queues; s3:PutObject on dev-uploads; ssm:StartSession on the "
-    "database bastion.")
+sub("Current:", "ReadOnlyAccess plus inline policy mmmplatform-developer-policy, which already allows S3 on the Dev "
+    "buckets (including dev-uploads), states:StartExecution / DescribeExecution, codepipeline:RetryStageExecution and "
+    "codebuild:StartBuild. Still missing: starting pipelines, connecting to containers, stopping runs, sending test "
+    "messages and database access.")
+sub("Change – add:", "codepipeline:StartPipelineExecution on the Dev pipelines; ecs:ExecuteCommand and ecs:UpdateService "
+    "on the Dev ECS services; states:StopExecution on the optimization state machine; sqs:SendMessage and PurgeQueue on "
+    "the Dev queues; ssm:StartSession on the database bastion (document AWS-StartPortForwardingSessionToRemoteHost).")
 
 heading("3. Priority 3 – clean-up", 2)
 
