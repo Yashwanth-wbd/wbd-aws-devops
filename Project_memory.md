@@ -4,7 +4,8 @@
 closes; everything needed to continue (what is built, decisions, how we work, chat history, lessons
 learned, next steps) is in this file.
 
-Last updated: 30 Nov 2026 – service list document re-checked and **final, ready to share** (14.7). Before that,
+Last updated: 3 Dec 2026 – **architecture is now v9 (final)** (`WBD_MMM_Architecture_9.pptx`); both infra
+documents updated for v9 with the changes in **blue** (see **14.9**, read it first). Before that, 30 Nov 2026 – service list document re-checked and **final, ready to share** (14.7). Before that,
 27 Nov 2026 (late) – the **dev service list for infra** is `docs/requirements/updated_service list.docx`
 (questionnaire updated to v8 + section 13 with 24 services and a blockers list; see **14.7**). Before that, 27 Nov 2026 – **architecture is now v8** (`WBD_MMM_Architecture_8.pptx`, only slide 1 changed:
 SageMaker reads Databricks Gold Iceberg tables directly; no Parquet export, no refresh Step Functions /
@@ -1010,3 +1011,35 @@ Account `aws-aicoe-mmmplatform-dev` (us-east-1), VPC `vpc-00bec150f210445c5`, re
 * **Build scripts:** `docs/requirements/tools/build_create_only.py` and `build_changes.py` (python-docx; the create
   script reads the questionnaire from Downloads). Edit them with the StrReplace tool – PowerShell `.Replace` on text
   with "–" / "→" silently did nothing and earlier fixes were lost on rebuild.
+
+### 14.9 Architecture v9 – final (3 Dec 2026) – supersedes the architecture parts of 14.2–14.8
+
+* **File:** `docs/requirements/WBD_MMM_Architecture_9.pptx` (final, replaces v8). Read with zipfile + regex
+  (python-pptx is not installed).
+* **Slide 1 (modelling):** Databricks → Iceberg (both out of scope) → SageMaker training / evaluation / registration →
+  Model Registry + S3 (models, curves, metadata, drift). **The results publisher and RDS are no longer on slide 1** –
+  models live only in S3 + the Registry; SageMaker does not call the publisher.
+* **Slide 2 (application):** Okta → internal ALB HTTPS → ECS UI + API → S3 uploads → SQS → dispatcher Lambda → Step
+  Functions → ECS optimizer task (summarizer, optimizer, simulation) → S3 results → **results publisher Lambda → RDS**
+  (one RDS, slide 2 only). New Iceberg → UI "data quality metrics" link – excluded (Iceberg).
+* **Read-only audit 3 Dec:** no section 13 resource exists yet (no new roles, SGs, SSM params, Lambdas, task
+  definitions, ACM / HTTPS listeners, RDS, SQS, Step Functions, SNS, alarms, pipelines, budgets); Okta app done by
+  WBD; all four ECR repos empty. Changes doc: items 1 and 2 done (2 Dec) except the SCP; items 3–15 still pending.
+  Infra had not built the publisher / RDS / Step Functions, so the v9 corrections don't clash with their work.
+* **`updated_service list.docx` (edited directly with python-docx, changes in blue `0070C0`; backup
+  `%TEMP%\updated_service_list_before_v9.docx`):** diagram row → v9; blue note under "13. New AWS Resources to
+  Create"; headings now 13.1 Foundation, **13.2 Application (slide 2)** (holds item 6 publisher onward), 13.3
+  Operations and CI/CD – item numbers 1–16 unchanged; publisher role reads only `dev-results` + RDS Proxy / secret /
+  VPC / logs; item 6 = writes optimization results to RDS, invoked only by Step Functions (item 12); item 10 RDS =
+  plans, runs, allocations. Not changed (offered, not approved): item 4 still says Okta client ID + secret and item
+  9 "web application" – WBD set up an **SPA + PKCE** app (client ID `0oa2vwu3wr1JRtFcS0h8`, no secret).
+* **`existing_resources_changes.docx` (rebuilt from `build_changes.py`, which now has `BLUE` and `new=True` on
+  `item()` / `sub()`; backup `%TEMP%\existing_resources_changes_before_v9.docx`):** header → v9 + blue note; item 1
+  done for both SageMaker roles, open only the SCP `CreateTrainingJob` exception (raised with GICT-AI-CG); item 2
+  done (idle shutdown 60 min + DefaultSpaceSettings); **new item 16 (Priority 3)** – remove `lambda:InvokeFunction`
+  on the publisher from the SageMaker roles (not needed in v9; do with item 15). 16 items total.
+* **Scans 3 Dec:** both documents 0 hits for databricks / iceberg / bedrock / release 2 / staging / v8; the one
+  "confirm" match in the service list is inside the user's contacts list.
+* **Open (not in the documents):** single ECS cluster – recommended keeping the backend cluster and moving the
+  frontend service into it (both clusters have 1 service, 0 tasks); user not decided yet. Okta still needed from
+  WBD: issuer, audience, scope name, groups claim, trusted origin.

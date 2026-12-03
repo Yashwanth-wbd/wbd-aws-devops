@@ -1,5 +1,7 @@
 import docx
-from docx.shared import Pt, Inches
+from docx.shared import Pt, Inches, RGBColor
+
+BLUE = RGBColor(0x00, 0x70, 0xC0)
 
 SRC = r"C:\Users\yn\Downloads\Questionnaire MMM AWS Infra.docx"
 DST = r"C:\Users\yn\Desktop\wbd_devops\wbd_mmm_devops\wbd-aws-devops\docs\requirements\existing_resources_changes.docx"
@@ -15,28 +17,41 @@ def heading(text, level):
     d.add_paragraph(text, style=f"Heading {level}")
 
 
-def item(num, title):
+def item(num, title, new=False):
     p = d.add_paragraph()
     p.paragraph_format.space_before = Pt(8)
-    p.add_run(f"{num}.\t{title}").bold = True
+    r = p.add_run(f"{num}.\t{title}")
+    r.bold = True
+    if new:
+        r.font.color.rgb = BLUE
 
 
-def sub(label, text):
+def sub(label, text, new=False):
     p = d.add_paragraph()
     p.paragraph_format.left_indent = Inches(0.5)
     p.paragraph_format.first_line_indent = Inches(-0.2)
     p.paragraph_format.space_after = Pt(2)
-    p.add_run("o\t")
+    runs = [p.add_run("o\t")]
     if label:
-        p.add_run(label + " ").bold = True
-    p.add_run(text)
+        lr = p.add_run(label + " ")
+        lr.bold = True
+        runs.append(lr)
+    runs.append(p.add_run(text))
+    if new:
+        for r in runs:
+            r.font.color.rgb = BLUE
 
 
 heading("MMM Platform – Changes to Existing AWS Resources (Dev)", 1)
 p = d.add_paragraph()
-p.add_run("Architecture v8 (WBD_MMM_Architecture_8.pptx) – Dev account aws-aicoe-mmmplatform-dev (844560740667), "
+p.add_run("Architecture v9 – final (WBD_MMM_Architecture_9.pptx) – Dev account aws-aicoe-mmmplatform-dev (844560740667), "
           "us-east-1. These resources already exist; the changes below align them with the architecture. Current state "
-          "from a read-only check on 1 Dec 2026, after the infra team's SageMaker updates. New resources are in the separate document \"updated_service list\".").italic = True
+          "from a read-only check on 3 Dec 2026. New resources are in the separate document \"updated_service list\".").italic = True
+p = d.add_paragraph()
+r = p.add_run("Updated for architecture v9 (3 Dec 2026): changes from the previous version are shown in blue. In v9 the "
+              "results publisher Lambda and RDS are part of slide 2 only – SageMaker no longer calls the results publisher.")
+r.italic = True
+r.font.color.rgb = BLUE
 p = d.add_paragraph()
 p.add_run("Approval: ").bold = True
 p.add_run("approved by the MMM project team (project owners). Infra team: please apply the changes as listed and let the "
@@ -45,29 +60,20 @@ p.add_run("approved by the MMM project team (project owners). Infra team: please
 heading("1. Priority 1 – needed now", 2)
 
 item(1, "SageMaker execution roles – mmmplatform-use1-vpc1-dev-sagemaker-developer-role, mmmplatform-use1-vpc1-dev-sagemaker-shared-role")
-sub("Done:", "shared role – S3 read / write on dev-models and dev-training-data, iam:PassRole to sagemaker.amazonaws.com, "
-    "ssm:GetParameter on /mmm/dev/*, lambda:InvokeFunction on the results publisher and the training job allow were "
-    "added (inline policy mmmplatform-use1-vpc1-dev-sagemaker-shared-space-policy). No further change on this role.")
+sub("Done:", "both roles – S3 read / write on dev-models and dev-training-data, iam:PassRole on both SageMaker roles to "
+    "sagemaker.amazonaws.com and ssm:GetParameter / GetParameters on /mmm/dev/* (common policy "
+    "mmmplatform-use1-vpc1-dev-sagemaker-common-policy and the shared role inline policy). No further change on the "
+    "role policies.", new=True)
 sub("Current:", "sagemaker:CreateTrainingJob is still explicitly denied by the organization policy (SCP) for both roles – "
-    "the allow in the role has no effect while the SCP deny is in place.")
-sub("Current:", "developer role mmmplatform-use1-vpc1-dev-sagemaker-developer-role – none of the above added (only MLflow "
-    "and dev-mlflow-artifacts). The same permissions were added to the user role aws-aicoe-mmmplatform-dev-developer; "
-    "Studio and the training jobs run with the SageMaker developer role, so they are needed on that role.")
+    "the allow in the role has no effect while the SCP deny is in place. Raised with GICT-AI-CG.", new=True)
 sub("Change:", "organization policy (SCP) exception for sagemaker:CreateTrainingJob, DescribeTrainingJob, StopTrainingJob "
     "and AddTags on training-job/* for both SageMaker roles in account 844560740667. SageMaker endpoints stay denied – "
     "the architecture has none.")
-sub("Change:", "mmmplatform-use1-vpc1-dev-sagemaker-developer-role – add the same statements as the shared role: S3 read / "
-    "write on mmmplatform-use1-vpc1-dev-models and mmmplatform-use1-vpc1-dev-training-data; iam:PassRole on both "
-    "SageMaker roles to sagemaker.amazonaws.com; ssm:GetParameter / GetParameters on /mmm/dev/*; lambda:InvokeFunction "
-    "on mmmplatform-use1-vpc1-dev-results-publisher; sagemaker:CreateTrainingJob, DescribeTrainingJob, StopTrainingJob, "
-    "AddTags on training-job/*. (KMS on the data key is already allowed.)")
 
 item(2, "SageMaker domain – d-nsrrlr98oqfb")
-sub("Current:", "not changed since 23 Nov – idle shutdown not set; DefaultSpaceSettings empty (DefaultUserSettings "
-    "already has the developer role and sg-0f316f6a2c56bc306).")
-sub("Change:", "idle shutdown for JupyterLab and Code Editor – enabled, 60 minutes.")
-sub("Change:", "DefaultSpaceSettings – execution role mmmplatform-use1-vpc1-dev-sagemaker-developer-role, security group "
-    "sg-0f316f6a2c56bc306.")
+sub("Done:", "idle shutdown for JupyterLab and Code Editor enabled (60 minutes); DefaultSpaceSettings set with the "
+    "execution role mmmplatform-use1-vpc1-dev-sagemaker-developer-role and security group sg-0f316f6a2c56bc306 "
+    "(2 Dec 2026). No further change.", new=True)
 
 item(3, "CodeBuild projects – mmmplatform-use1-vpc1-dev-codebuild-mmmplatform-backend / -frontend")
 sub("Current:", "privileged mode off – Docker image builds fail.")
@@ -140,6 +146,12 @@ sub("Change:", "reduce to CloudWatch Logs and reading its own secrets / paramete
 item(15, "SageMaker execution roles – managed policy")
 sub("Change:", "replace AmazonSageMakerFullAccess with a scoped policy (Studio, training, processing, Model Registry, "
     "MLflow, the project buckets) once the modelling flow is running.")
+
+item(16, "SageMaker execution roles – results publisher permission (architecture v9)", new=True)
+sub("Current:", "lambda:InvokeFunction on mmmplatform-use1-vpc1-dev-results-publisher is allowed for both SageMaker roles.",
+    new=True)
+sub("Remove:", "this permission – in v9 SageMaker no longer calls the results publisher (only the optimization Step "
+    "Functions does). Low priority; it can be removed together with item 15.", new=True)
 
 d.save(DST)
 print("saved", DST)
