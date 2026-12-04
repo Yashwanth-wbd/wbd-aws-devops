@@ -4,8 +4,9 @@
 closes; everything needed to continue (what is built, decisions, how we work, chat history, lessons
 learned, next steps) is in this file.
 
-Last updated: 3 Dec 2026 – **architecture is now v9 (final)** (`WBD_MMM_Architecture_9.pptx`); both infra
-documents updated for v9 with the changes in **blue** (see **14.9**, read it first). Before that, 30 Nov 2026 – service list document re-checked and **final, ready to share** (14.7). Before that,
+Last updated: 4 Dec 2026 – **architecture is now v12 (final)** (`WBD_MMM_Architecture_12.pptx`); both infra
+documents updated for v12 with only the v12 changes in **blue** (see **14.10**, read it first). Before that,
+3 Dec 2026 – architecture v9 and the v9 document update (14.9). Before that, 30 Nov 2026 – service list document re-checked and **final, ready to share** (14.7). Before that,
 27 Nov 2026 (late) – the **dev service list for infra** is `docs/requirements/updated_service list.docx`
 (questionnaire updated to v8 + section 13 with 24 services and a blockers list; see **14.7**). Before that, 27 Nov 2026 – **architecture is now v8** (`WBD_MMM_Architecture_8.pptx`, only slide 1 changed:
 SageMaker reads Databricks Gold Iceberg tables directly; no Parquet export, no refresh Step Functions /
@@ -1043,3 +1044,54 @@ Account `aws-aicoe-mmmplatform-dev` (us-east-1), VPC `vpc-00bec150f210445c5`, re
 * **Open (not in the documents):** single ECS cluster – recommended keeping the backend cluster and moving the
   frontend service into it (both clusters have 1 service, 0 tasks); user not decided yet. Okta still needed from
   WBD: issuer, audience, scope name, groups claim, trusted origin.
+
+### 14.10 Architecture v12 – final (4 Dec 2026) – supersedes 14.9
+
+* **Path to v12:** `new_ppt.pptx` (our review of v9: v9 + 10 green additions + summary slide) → v10 / v11 by the
+  architect → I edited v11 slide 2 on request → **`WBD_MMM_Architecture_12.pptx` = final** (2 slides). All four pptx
+  files are in `docs/requirements/`. Slides read with PowerPoint COM (`Slide.Export` to PNG) + zipfile text dump.
+* **v12 flow:**
+  * Slide 1: Gold refresh event → **EventBridge** → SageMaker pipeline (train → evaluate → register Pending) →
+    model owner approves → Registry + S3. Manual refresh: UI → API → SageMaker pipeline.
+  * Slide 2: Okta (SPA + PKCE) → internal ALB → ECS UI (dashboard + model refresh) / API → S3 uploads → SQS →
+    dispatcher Lambda → Step Functions → ECS optimizer (reads curves + upload from S3) → S3 outputs → Step Functions
+    invokes the **results publisher** (success and failure) → RDS → API → UI. Same EventBridge event → **ECS
+    data-quality publisher** → RDS → API → UI dashboard. Green boxes [5]–[10]: DLQ / retries, alerts, CI/CD, RDS
+    Proxy, identity, data-quality ingestion.
+  * Explained to the user: files go once to S3; SQS / Lambda / Step Functions carry only small "start run X"
+    messages; S3 = files, Registry = which model is approved, RDS = what the UI shows; rollback per component
+    (ECS circuit breaker, task definition revisions, Lambda aliases, Registry reject, RDS snapshot).
+* **Known v12 slide gaps (text only, accepted as implementation notes):** [6] Alerts lacks SNS / Budgets, [8] lacks
+  schema migrations, slide 1 refresh-trigger note (one completion event, not per S3 file), "Model drift monitoring"
+  label without a mechanism.
+* **Read-only audit 4 Dec (profile 844560740667, developer role):**
+  * Created by infra on 3 Dec: SQS `…-dev-optimization-runs` + `-dlq` (KMS, 6 min visibility, max receive 3, 14 days –
+    correct); SNS `…-dev-mmm-alerts` (KMS, 14 email subs, 13 pending; topic policy only sns.amazonaws.com – wrong);
+    optimizer task definition rev 1 (4 vCPU / 16 GB / 50 GiB, image dev/mmmplatform-optimizer:latest,
+    `SSM_PREFIX=/mmmplatform/dev`); optimizer task role (uploads + models read, results write, Registry read, KMS –
+    correct; extra rds-db:connect and ssm on /mmmplatform/dev/*); optimizer SG `sg-05868c5de1ee4e5fb` (443 only –
+    correct); empty duplicate ECR repo `dev/optimizer`.
+  * Backend task role: only ECS Exec inline policy added. Everything else in changes items 3–15 still pending.
+  * Not created: Lambdas, Step Functions, RDS / Proxy / subnet group, ACM, HTTPS listeners, SSM params, Budgets,
+    alarms, dashboard, EventBridge rule, SageMaker pipeline.
+* **`updated_service list.docx` (edited with `%TEMP%\apply_v12_service_list.py`; backup
+  `%TEMP%\updated_service_list_before_v12.docx`):** all old blue reset to black; v12 changes in blue. Added:
+  data-quality publisher task (item 7) + role + SG, EventBridge rule role, item 17 EventBridge rule
+  `…-dev-gold-refresh` (targets SageMaker pipeline + DQ publisher), Gold data access token secret, SSM
+  `okta/client_id`, `okta/audience`, `sagemaker/pipeline_name`, prefix note `/mmm/dev/`. Removed: Okta client
+  secret (SPA + PKCE, item 9 rewritten with the five `mmm-` groups), optimizer DB access (role + SG). Publisher marks
+  failed runs; RDS stores DQ metrics; new alarms (pipeline failed, DQ task failed); created items marked "created".
+* **`existing_resources_changes.docx` (rebuilt from `build_changes.py`; backup
+  `%TEMP%\existing_resources_changes_before_v12.docx`):** v9 blue reset; v12 blue: item 1 SCP also processing jobs +
+  SageMaker pipeline permissions; item 4 StartPipelineExecution + keep Registry read, ECS Exec noted; item 6 DQ task
+  definition; item 10 DQ / EventBridge roles + SNS delivery blocked until fixed; **new section 4 (items 17–20)**:
+  optimizer role (remove rds-db:connect, SSM → /mmm/dev/*), optimizer task definition (SSM_PREFIX), SNS topic policy
+  (cloudwatch / events / budgets) + confirm subscriptions, remove ECR `dev/optimizer`. 20 items total.
+* **Scans 4 Dec:** both documents 0 hits for databricks / iceberg / bedrock / release 2 / agentcore / staging / v9 /
+  v10 / v11; "client secret" appears only as "no client secret".
+* **Okta (4 Dec):** mail drafted to the Okta team – configure trusted origin, localhost (if allowed), custom
+  authorization server + access policy, the five `mmm-` groups, groups claim in the access token, test users; share
+  issuer, audience, scope name, uid / email / name claims, Okta domain, token / refresh / session / MFA, global
+  logout, AD-synced groups, business-unit access, logging restrictions. Okta needs only the app URL (not the ALB);
+  infra only stores issuer / client ID / audience in SSM.
+* **Next:** send both documents to infra; chase SCP exception (GICT-AI-CG), Okta replies, single-cluster decision.
